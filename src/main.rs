@@ -373,4 +373,3 @@ mod tests {
         assert!(acquire_slot(&active, 1).is_some());
     }
 }
-
