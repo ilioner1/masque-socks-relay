@@ -9,7 +9,7 @@ cleanup() {
   ip link del mx-test-br || true
 }
 trap cleanup EXIT
-trap 'cat "$tmp"/*.log || true' ERR
+trap 'ip netns exec mx-ir ipvsadm -Ln --stats; ip -n mx-nl -s link show mxdsr-inner || true; ip netns exec mx-nl nstat -az | grep -E "InErr|NoRoute|Filter|Csum"; cat "$tmp"/*.log || true' ERR
 modprobe ip_vs_rr
 modprobe ipip
 ip link add mx-test-br type bridge
@@ -50,6 +50,11 @@ for i in {1..30}; do
   sleep 1
 done
 grep -q 'Initialization Sequence Completed' "$tmp/iran.log"
+for ns in mx-client mx-ir mx-nl; do
+  ip netns exec "$ns" tcpdump -l -nn -i any -c 100 'ip proto 4 or tcp port 18888 or icmp' > "$tmp/$ns.log" 2>&1 &
+  pids+=($!)
+done
+sleep 1
 before=$(ip netns exec mx-ir cat /sys/class/net/eth0/statistics/tx_bytes)
 ip netns exec mx-client curl --noproxy '*' -fsS --max-time 25 "http://$vip:18888/blob" > "$tmp/download"
 cmp "$tmp/blob" "$tmp/download"
