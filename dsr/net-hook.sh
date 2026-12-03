@@ -29,7 +29,7 @@ create table inet mxdsr
 add chain inet mxdsr input { type filter hook input priority -10; policy accept; }
 add rule inet mxdsr input iifname "$inner" ip daddr $service_vip tcp dport $service_port accept
 add rule inet mxdsr input iifname "$inner" drop
-add rule inet mxdsr input iifname "$dev" ip saddr $IR ip daddr $NL ip protocol ipip accept
+add rule inet mxdsr input iifname "$dev" ip saddr $IR ip daddr $NL ip protocol 4 counter accept
 add rule inet mxdsr input iifname "$dev" drop
 add chain inet mxdsr forward { type filter hook forward priority -10; policy accept; }
 add rule inet mxdsr forward iifname { "$dev", "$inner" } drop
