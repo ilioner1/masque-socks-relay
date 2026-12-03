@@ -48,6 +48,7 @@ def change(role, port, address, add):
 
 
 def main(args):
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
     if os.geteuid() != 0:
         raise ValueError("Run as root")
     action = args[0] if args else "list"
