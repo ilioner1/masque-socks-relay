@@ -1,5 +1,15 @@
 [package]
 name = "masque-socks-relay"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-rust-version = "1.63"
+rust-version = "1.65"
+license = "MIT"
+description = "A bounded loopback TCP pass-through for an existing SOCKS5/MASQUE gateway"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+
+
