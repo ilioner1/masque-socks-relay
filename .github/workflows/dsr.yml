@@ -1,0 +1,16 @@
+name: Test direct return
+on:
+  push:
+    paths: ['dsr/**', '.github/workflows/dsr.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direct-return:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y openvpn ipvsadm nftables microsocks
+      - run: cargo build --manifest-path dsr/Cargo.toml --release
+      - run: sudo env PATH="$PATH" bash dsr/test-netns.sh
