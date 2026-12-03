@@ -4,7 +4,8 @@ cd "$(dirname "$0")"
 cargo build --release
 install -m 755 target/release/masque-dsr /usr/local/bin/
 install -d -m 700 /etc/masque-dsr
-install -m 700 net-hook.sh /etc/masque-dsr/
+install -m 700 net-hook.sh /etc/masque-dsr/vip-hook-v2.sh
+install -m 755 vip.py /usr/local/bin/masque-dsr-vip
 cd /etc/masque-dsr
 umask 077
 if [ ! -e host.key ] && [ ! -e host.crt ]; then

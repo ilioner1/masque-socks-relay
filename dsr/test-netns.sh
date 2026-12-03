@@ -61,3 +61,29 @@ cmp "$tmp/blob" "$tmp/download"
 after=$(ip netns exec mx-ir cat /sys/class/net/eth0/statistics/tx_bytes)
 echo "Iran transmitted $((after-before)) bytes during a 4 MiB download"
 test "$((after-before))" -lt 1048576
+
+# Provision a second service address and listener, then reuse the existing tunnel.
+nextvip=198.51.100.16
+if ip netns exec mx-nl masque-dsr-vip add "$nextvip"; then exit 1; fi
+for ns in mx-nl mx-ir; do
+  ip -n "$ns" addr add "$nextvip/32" dev lo
+  ip netns exec "$ns" masque-dsr-vip add "$nextvip"
+  ip netns exec "$ns" masque-dsr-vip add "$nextvip"
+  ip netns exec "$ns" masque-dsr-vip list | grep -Fx "$nextvip"
+done
+ip -n mx-client route add "$nextvip/32" via 192.0.2.2
+ip netns exec mx-nl python3 -m http.server 18888 --bind "$nextvip" --directory "$tmp" >"$tmp/http2.log" 2>&1 &
+pids+=($!)
+for addr in "$nextvip" "$vip"; do
+  ip netns exec mx-client curl --retry 4 --retry-connrefused --noproxy '*' -fsS --max-time 10 "http://$addr:18888/blob" > "$tmp/download"
+  cmp "$tmp/blob" "$tmp/download"
+done
+for ns in mx-ir mx-nl; do
+  ip netns exec "$ns" masque-dsr-vip remove "$vip"
+  ip netns exec "$ns" masque-dsr-vip remove "$vip"
+  if ip netns exec "$ns" masque-dsr-vip remove "$nextvip"; then exit 1; fi
+done
+if ip netns exec mx-client curl --noproxy '*' -fsS --max-time 2 "http://$vip:18888/blob" -o /dev/null; then exit 1; fi
+ip netns exec mx-client curl --noproxy '*' -fsS --max-time 10 "http://$nextvip:18888/blob" > "$tmp/download"
+cmp "$tmp/blob" "$tmp/download"
+echo "Second service IP passed before and after retiring the original address"

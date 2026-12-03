@@ -1,4 +1,3 @@
-use std::env;
 use std::io::{self, Write};
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::os::unix::process::CommandExt;
@@ -40,8 +39,8 @@ fn start() -> Result<(), String> {
     cmd.args(["--dev", "mxdsr0", "--dev-type", "tun", "--topology", "p2p",
         "--tun-mtu", "1540", "--disable-dco", "--cert", "/etc/masque-dsr/host.crt",
         "--key", "/etc/masque-dsr/host.key", "--peer-fingerprint", &peer,
-        "--script-security", "2", "--up", "/etc/masque-dsr/net-hook.sh",
-        "--down", "/etc/masque-dsr/net-hook.sh", "--down-pre",
+        "--script-security", "2", "--up", "/etc/masque-dsr/vip-hook-v2.sh",
+        "--down", "/etc/masque-dsr/vip-hook-v2.sh", "--down-pre",
         "--setenv", "dsr_role", &role, "--setenv", "service_vip", &vip.to_string(),
         "--setenv", "service_port", &port.to_string(),
         "--ping", "10", "--ping-restart", "60"]);

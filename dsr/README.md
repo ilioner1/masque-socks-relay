@@ -27,3 +27,15 @@ Start `sudo masque-dsr` on Netherlands first, then on Iran. Select the correspon
 ## Verify the data path
 
 On Iran inspect `ipvsadm -Ln --stats` and `ip -s link show mxdsr0`. On Netherlands check `ss -ltn` for the inbound and `ip -s link show mxdsr-inner`. Connect a client to the advertised service IP, download a known-size file, and compare before/after interface counters on otherwise idle gateways. Netherlands should show the bulk transfer on public egress. Iran should carry requests, acknowledgments and tunnel overhead. Check provider accounting separately. If the handshake stalls, check each hop and egress permission before moving any live port.
+
+## Change the public service address while running
+
+Install the update on Iran and Netherlands. Stop the old foreground processes cleanly and launch the updated ones once. Subsequent address changes use the existing tunnel and its SOCKS gateway.
+
+Have your provider route every additional service IP to the existing Iran ingress and provision it locally there and on the authorized Netherlands egress. A separately hosted VPS requires no software when its provider moves or routes the IP to the existing ingress. A second IP still routed to that separate VPS does not meet this requirement. Configure Xray on Netherlands to accept the same TCP port on both service addresses.
+
+1. On Netherlands, run `sudo masque-dsr-vip add NEW_IP`; then do the same on Iran.
+2. Run `sudo masque-dsr-vip list` on each host. Test a new client connection using NEW_IP, then update the profile address or the DNS record used by clients.
+3. After old connections drain, run `sudo masque-dsr-vip remove OLD_IP` on Iran, then on Netherlands. Existing TCP sessions do not migrate between addresses.
+
+The managed address list is saved per host role and TCP port under /etc/masque-dsr. At the next startup enter an active service IP: the address entered in the startup prompt is always enabled. Add and remove are idempotent. Normal tunnel shutdown removes the live forwarding rules.
