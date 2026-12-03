@@ -167,9 +167,8 @@ fn connect_upstream(config: &Config) -> io::Result<TcpStream> {
         }
     }
 
-    Err(last_error.unwrap_or_else(|| {
-        io::Error::new(io::ErrorKind::AddrNotAvailable, "no upstream address")
-    }))
+    Err(last_error
+        .unwrap_or_else(|| io::Error::new(io::ErrorKind::AddrNotAvailable, "no upstream address")))
 }
 
 fn copy_direction(mut reader: TcpStream, mut writer: TcpStream) -> io::Result<u64> {
@@ -186,6 +185,7 @@ fn copy_direction(mut reader: TcpStream, mut writer: TcpStream) -> io::Result<u6
     }
 }
 
+#[allow(clippy::io_other_error)] // Rust 1.65 does not provide io::Error::other.
 fn handle_connection(client: TcpStream, config: &Config) -> io::Result<()> {
     client.set_nodelay(true)?;
     client.set_read_timeout(Some(config.idle_timeout))?;
@@ -202,9 +202,9 @@ fn handle_connection(client: TcpStream, config: &Config) -> io::Result<()> {
     thread::scope(|scope| {
         let upload = scope.spawn(move || copy_direction(client_upload, upstream_upload));
         let download_result = copy_direction(upstream, client);
-        let upload_result = upload.join().map_err(|_| {
-            io::Error::new(io::ErrorKind::Other, "upload relay thread panicked")
-        })?;
+        let upload_result = upload
+            .join()
+            .map_err(|_| io::Error::new(io::ErrorKind::Other, "upload relay thread panicked"))?;
 
         match (upload_result, download_result) {
             (Err(error), _) | (_, Err(error)) => Err(error),
@@ -347,8 +347,7 @@ mod tests {
             "--max-connections",
             "64",
         ])
-        .unwrap()
-        else {
+        .unwrap() else {
             panic!("expected run configuration");
         };
         assert_eq!(config.listen, "127.0.0.1:2070".parse().unwrap());
@@ -374,5 +373,4 @@ mod tests {
         assert!(acquire_slot(&active, 1).is_some());
     }
 }
-
 
