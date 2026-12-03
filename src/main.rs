@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const DEFAULT_LISTEN: &str = "127.0.0.1:1070";
+const DEFAULT_LISTEN: &str = "127.0.0.1:3034";
 const DEFAULT_UPSTREAM: &str = "127.0.0.1:4448";
 const DEFAULT_CONNECT_TIMEOUT_MS: u64 = 5_000;
 const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 300;
@@ -329,7 +329,7 @@ mod tests {
         let ParseResult::Run(config) = parse(&[]).unwrap() else {
             panic!("expected run configuration");
         };
-        assert_eq!(config.listen, "127.0.0.1:1070".parse().unwrap());
+        assert_eq!(config.listen, "127.0.0.1:3034".parse().unwrap());
         assert_eq!(config.upstream, "127.0.0.1:4448");
         assert_eq!(config.max_connections, 4_096);
     }
