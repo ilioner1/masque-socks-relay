@@ -48,9 +48,13 @@ fn start() -> Result<(), String> {
         let endpoint: SocketAddrV4 = ask("Netherlands transport IPv4:port")?
             .parse().map_err(|_| "Invalid transport endpoint")?;
         if endpoint.ip() == &vip || endpoint.port() == 0 { return Err("Use the separate transport address".into()); }
+        let gateway_port = std::env::var("MASQUE_SOCKS_PORT").unwrap_or_else(|_| "4448".into());
+        let gateway_port = gateway_port.parse::<std::num::NonZeroU16>()
+            .map_err(|_| "MASQUE_SOCKS_PORT must be a port from 1 to 65535")?;
+        eprintln!("Using existing MASQUE SOCKS5 gateway at 127.0.0.1:{gateway_port}");
         cmd.args(["--proto", "tcp-client", "--tls-client", "--remote",
             &endpoint.ip().to_string(), &endpoint.port().to_string(), "--nobind",
-            "--socks-proxy", "127.0.0.1", "3034", "--ifconfig", "10.247.93.1", "10.247.93.2"]);
+            "--socks-proxy", "127.0.0.1", &gateway_port.to_string(), "--ifconfig", "10.247.93.1", "10.247.93.2"]);
     } else {
         let endpoint: SocketAddrV4 = ask("Local Netherlands transport IPv4:port")?
             .parse().map_err(|_| "Invalid bind endpoint")?;

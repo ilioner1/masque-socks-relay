@@ -36,7 +36,7 @@ fp=$(openssl x509 -in /etc/masque-dsr/host.crt -noout -fingerprint -sha256 | cut
 head -c 4194304 /dev/urandom > "$tmp/blob"
 ip netns exec mx-nl python3 -m http.server 18888 --bind "$vip" --directory "$tmp" >"$tmp/http.log" 2>&1 &
 pids+=($!)
-ip netns exec mx-ir microsocks -i 127.0.0.1 -p 3034 >"$tmp/socks.log" 2>&1 &
+ip netns exec mx-ir microsocks -i 127.0.0.1 -p 4448 >"$tmp/socks.log" 2>&1 &
 pids+=($!)
 for pair in netherlands:mx-nl iran:mx-ir; do
   role=${pair%:*}

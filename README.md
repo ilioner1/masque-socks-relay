@@ -1,6 +1,6 @@
 # MASQUE SOCKS relay
 
-For the two-server direct-return deployment with 3x-ui on the Netherlands host, see [the DSR setup](dsr/README.md). The loopback relay below supplies its SOCKS5 transport on the Iran host.
+For the two-server direct-return deployment with 3x-ui on the Netherlands host, see [the DSR setup](dsr/README.md). The DSR client uses the existing MASQUE SOCKS5 gateway directly on Iran (default port 4448). The relay below is a separate optional listener for local applications.
 
 This program exposes a local TCP pass-through for SOCKS5 clients and forwards every byte to an already-running SOCKS5/MASQUE gateway. It does not scan Cloudflare addresses itself. Authentication, remote DNS, MASQUE path selection, health checks, and IP rotation remain owned by the existing gateway at `127.0.0.1:4448`, so there is no duplicate scan or independent path pool.
 

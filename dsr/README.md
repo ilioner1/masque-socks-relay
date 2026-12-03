@@ -1,6 +1,6 @@
 # Direct return for one IPv4 TCP inbound
 
-Iran accepts traffic for the advertised service IP and port using Linux IPVS tunneling. A pinned, point-to-point OpenVPN 2.6 TCP connection carries IPIP over the existing SOCKS5 listener on 127.0.0.1:3034. Netherlands terminates the original TCP connection in Xray. Linux replies using the accepted socket's local service address and the provider's return route. Mobile clients use their normal panel profile.
+Iran accepts traffic for the advertised service IP and port using Linux IPVS tunneling. A pinned, point-to-point OpenVPN 2.6 TCP connection carries IPIP over the existing SOCKS5 listener on 127.0.0.1:4448. Netherlands terminates the original TCP connection in Xray. Linux replies using the accepted socket's local service address and the provider's return route. Mobile clients use their normal panel profile.
 
 ## Network requirements
 
@@ -8,7 +8,7 @@ Iran accepts traffic for the advertised service IP and port using Linux IPVS tun
 - Use an unused service TCP port on Iran. Do not select SSH, panel management, SOCKS or a production listener for the first test.
 - On Netherlands configure an Xray TCP inbound on the service IP and port. Set the profile address to the Iran service IP and preserve the TLS hostname required by the inbound. Set the Xray outbound to the desired Netherlands egress. The SOCKS connection on Iran carries the inter-server transport.
 - Linux needs TUN, IPIP, IPVS with the rr scheduler, and nftables. Iran requires IPv4 forwarding. Reserve 10.247.93.1 and .2 for the point-to-point link and the interface names mxdsr0 and mxdsr-inner. Allow the chosen transport TCP port on the Netherlands transport IP from the MASQUE gateway's egress. Host firewalls must permit the tunnel and service traffic. The Netherlands transport address must differ from the service IP.
-- Both servers require OpenVPN 2.6+, Rust/Cargo 1.65+, iproute2, ipvsadm, nftables and openssl. Start the existing MASQUE SOCKS gateway and local relay on Iran first. The transport uses one SOCKS stream; distribution across Cloudflare paths depends on the existing gateway.
+- Both servers require OpenVPN 2.6+, Rust/Cargo 1.65+, iproute2, ipvsadm, nftables and openssl. Start the existing MASQUE SOCKS gateway on Iran first. If it uses a different local port, run `sudo env MASQUE_SOCKS_PORT=PORT masque-dsr` with the actual port. The DSR client connects directly to that gateway. The transport uses one SOCKS stream; distribution across Cloudflare paths depends on the existing gateway.
 
 ## Install on each host (Ubuntu 24.04)
 
