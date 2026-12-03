@@ -223,6 +223,7 @@ impl Drop for ConnectionSlot {
     }
 }
 
+#[allow(deprecated)] // fetch_update keeps compatibility with the Rust 1.65 MSRV.
 fn acquire_slot(active: &Arc<AtomicUsize>, maximum: usize) -> Option<ConnectionSlot> {
     active
         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
