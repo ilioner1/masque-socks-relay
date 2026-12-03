@@ -22,6 +22,8 @@ up:netherlands)
     ip tunnel add "$inner" mode ipip local "$NL" remote "$IR" dev "$dev"
     trap 'ip tunnel del "$inner"' EXIT
     # Return traffic uses the public uplink. Only the tunnel needs loose RPF.
+    # A numbered inner interface lets loose reverse-path validation use the public route.
+    ip address add "$NL/32" scope host dev "$inner"
     echo 2 > "/proc/sys/net/ipv4/conf/$inner/rp_filter"
     ip link set "$inner" mtu 1500 up
     nft -f - <<EOF
