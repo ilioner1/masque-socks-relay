@@ -1,9 +1,6 @@
 name: Direct XHTTP
 on:
-  push:
-    paths:
-      - 'direct-xhttp/**'
-      - '.github/workflows/direct-xhttp.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
