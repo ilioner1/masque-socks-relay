@@ -41,7 +41,7 @@
           "extra": {
             "downloadSettings": {
               "address": "198.51.100.20",
-              "port": 8880,
+              "port": 18880,
               "network": "xhttp",
               "security": "tls",
               "tlsSettings": {
