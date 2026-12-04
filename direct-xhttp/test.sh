@@ -14,8 +14,8 @@ rustc --edition 2021 --test "$src/relay.rs" -o tests
 ./tests
 rustc --edition 2021 -O "$src/relay.rs" -o split-relay
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=origin.example.net' -addext 'subjectAltName=DNS:origin.example.net' -keyout key.pem -out cert.pem 2>/dev/null
-jq '.inbounds[0].listen="127.0.0.1" | .inbounds[0].streamSettings.tlsSettings.certificates=[{certificateFile:"cert.pem",keyFile:"key.pem"}]' "$src/origin.example.json" > origin.json
-jq '.outbounds[0].settings.vnext[0].address="127.0.0.2" | .outbounds[0].streamSettings.xhttpSettings.extra.downloadSettings.address="127.0.0.1"' "$src/client.example.json" > client.json
+jq '.inbounds[0].listen="127.0.0.1" | .inbounds[0].streamSettings.tlsSettings.certificates=[{certificateFile:(env.PWD+"/cert.pem"),keyFile:(env.PWD+"/key.pem")}]' "$src/origin.example.json" > origin.json
+jq '.log.loglevel="debug" | .outbounds[0].settings.vnext[0].address="127.0.0.2" | .outbounds[0].streamSettings.xhttpSettings.extra.downloadSettings.address="127.0.0.1"' "$src/client.example.json" > client.json
 echo 127.0.0.1 > origins
 dd if=/dev/urandom of=payload bs=1M count=4 status=none
 python3 -m http.server 18080 --bind 127.0.0.1 >http.log 2>&1 & pids+=("$!")
