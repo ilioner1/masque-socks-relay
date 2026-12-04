@@ -11,8 +11,11 @@ fn origins(text: &str) -> io::Result<Vec<SocketAddr>> {
     for line in text.lines() {
         let value = line.split('#').next().unwrap().trim();
         if value.is_empty() { continue; }
-        let ip: IpAddr = value.parse().map_err(|_| io::Error::new(ErrorKind::InvalidInput, "expected one literal origin IP per line"))?;
-        let addr = SocketAddr::new(ip, 8880);
+        let addr = match value.parse::<IpAddr>() {
+            Ok(ip) => SocketAddr::new(ip, 8880), // legacy IP-only configuration
+            Err(_) => value.parse::<SocketAddr>().map_err(|_| io::Error::new(ErrorKind::InvalidInput, "expected IP or IP:port (brackets for IPv6)"))?,
+        };
+        if addr.port() == 0 { return Err(io::Error::new(ErrorKind::InvalidInput, "invalid origin port")); }
         if !list.contains(&addr) { list.push(addr); }
     }
     if list.is_empty() || list.len() > 100 {
@@ -101,6 +104,9 @@ fn candidate_validation() {
     assert_eq!(origins("# test\n::1\n::1\n").unwrap().len(), 1);
     assert!(origins("").is_err());
     assert!(origins("invalid").is_err());
+    assert_eq!(origins("127.0.0.1:18880").unwrap()[0].port(), 18880);
+    assert_eq!(origins("[::1]:18880").unwrap()[0].port(), 18880);
+    assert_eq!(origins("::1").unwrap()[0].port(), 8880);
     let list = (1..=100).map(|i| format!("192.0.2.{i}")).collect::<Vec<_>>().join("\n");
     assert_eq!(origins(&list).unwrap().len(), 100);
     assert!(origins(&(list + "\n192.0.2.101")).is_err());
