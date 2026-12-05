@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src="$(cd "$(dirname "$0")/../direct-xhttp" && pwd)"
+tmp="$(mktemp -d)"
+pids=()
+cleanup() {
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+  wait || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+bin=$(realpath "$1")
+core="$src/../split-upload"
+cd "$tmp"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=origin.example.net' -addext 'subjectAltName=DNS:origin.example.net' -keyout key.pem -out cert.pem 2>/dev/null
+jq '.inbounds[0].listen="127.0.0.1" | .inbounds[0].streamSettings.tlsSettings.certificates=[{certificateFile:(env.PWD+"/cert.pem"),keyFile:(env.PWD+"/key.pem")}]' "$src/origin.example.json" > origin.json
+jq '.log.loglevel="debug" | .outbounds[0].settings.vnext[0].address="127.0.0.2" | .outbounds[0].streamSettings.xhttpSettings.extra.downloadSettings.address="127.0.0.1"' "$src/client.example.json" > client.json
+echo 127.0.0.1 > origins
+dd if=/dev/urandom of=payload bs=1M count=4 status=none
+python3 -m http.server 18080 --bind 127.0.0.1 >http.log 2>&1 & pids+=("$!")
+xray run -c origin.json >origin.log 2>&1 & pids+=("$!")
+export BOND_TOKEN=integration_test_12345678901234567890123456
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' -keyout gw.key -out gw.pem 2>/dev/null
+python3 "$core/gateway.py" gateway --bind 127.0.0.1 --port 18443 --cert gw.pem --key gw.key --max-paths 500 >gw.log 2>&1 & pids+=("$!")
+printf '162.159.199.230\n2606:4700:103::1\n' > peers
+{ echo '#!/usr/bin/env python3'; cat "$core/mock.py"; } >mock
+chmod +x mock
+"$bin" client --url wss://localhost:18443/bond --ca-file gw.pem --aether-bin "$PWD/mock" --aether-state "$PWD/state" --endpoints peers --socks-port 8880 --listen-ip 127.0.0.2 --probe-rate 50 --max-paths 500 >relay.log 2>&1 & pids+=("$!")
+for i in {1..100}; do grep -q 'active=2' relay.log && break; sleep .2; done
+grep 'active=2' relay.log || { cat gw.log relay.log; exit 1; }
+SSL_CERT_FILE="$PWD/cert.pem" xray run -c client.json >client.log 2>&1 & client=$!; pids+=("$client")
+for i in {1..15}; do
+  if curl -fsS --noproxy '' --proxy socks5h://127.0.0.1:10808 --max-time 5 http://127.0.0.1:18080/payload -o received && cmp payload received; then break; fi
+  sleep 0.4
+done
+cmp payload received || { cat client.log origin.log relay.log gw.log; exit 1; }
