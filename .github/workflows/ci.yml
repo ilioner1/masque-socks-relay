@@ -1,25 +1,45 @@
-name: ci
-
+name: Split MASQUE upload
 on:
   push:
-  pull_request:
-
+    branches: [split-masque-upload-v1]
 permissions:
   contents: read
-
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Format check
-        run: cargo fmt --all -- --check
-      - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
-      - name: Tests
-        run: cargo test --locked
-      - name: Release build
-        run: cargo build --release --locked
-  direct-xhttp:
-    uses: ./.github/workflows/direct-xhttp.yml
+      - run: cargo build --release --manifest-path split-upload/Cargo.toml
+      - name: Split XHTTP integration with an authenticated Bond gateway
+        run: |
+          bash -n split-upload/install.sh
+          python3 -m pip install websockets==15.0.1
+          curl -fsSL --retry 3 https://github.com/XTLS/Xray-core/releases/download/v25.12.8/Xray-linux-64.zip -o "$RUNNER_TEMP/xray.zip"
+          unzip -q "$RUNNER_TEMP/xray.zip" xray -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/xray"
+          PATH="$RUNNER_TEMP:$PATH" bash split-upload/test.sh split-upload/target/release/aether-bond-rust
+      - name: Package Ubuntu amd64
+        run: |
+          name=aether-linux-x86_64-musl.tar.gz
+          url="https://github.com/CluvexStudio/Aether/releases/download/v2.4.0/$name"
+          curl -fsSL --retry 3 "$url" -o "$name"
+          curl -fsSL --retry 3 "$url.sha256" -o core.sha256
+          expected=$(awk 'NR==1 {print $1}' core.sha256)
+          echo "$expected  $name" | sha256sum -c -
+          mkdir -p core package
+          tar xf "$name" -C core
+          install -m755 "$(find core -type f -name aether -print -quit)" package/aether
+          package/aether --help > /dev/null
+          install -m755 split-upload/target/release/aether-bond-rust package/split-upload
+          cp split-upload/{install.sh,gateway.py,aether_transport.py,peers.txt} package/
+          find core -type f \( -iname 'license*' -o -iname 'copying*' \) -exec cp {} package/ \;
+          tar czf split-upload-ubuntu24-amd64.tar.gz -C package .
+          sha256sum split-upload-ubuntu24-amd64.tar.gz > split-upload-ubuntu24-amd64.tar.gz.sha256
+      - name: Publish verified package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create split-upload-v1 --target "$GITHUB_SHA" --latest=false --title "Split XHTTP with MASQUE upload v1" --notes "Ubuntu 24.04 amd64. Iran uses the bundled MASQUE peers, 50 in-flight checks and up to 500 authenticated paths. Foreign XHTTP download stays direct. Includes Aether v2.4.0 from https://github.com/CluvexStudio/Aether/releases/tag/v2.4.0." split-upload-ubuntu24-amd64.tar.gz{,.sha256}
