@@ -2,16 +2,24 @@ name: Split MASQUE upload
 on:
   push:
     branches: [split-masque-upload-v1]
+  pull_request:
+    branches: [rust-direct-xhttp]
+concurrency:
+  group: verify-split-upload-v1
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'split-masque-upload-v1')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: cargo build --release --manifest-path split-upload/Cargo.toml
       - name: Split XHTTP integration with an authenticated Bond gateway
         run: |
@@ -42,4 +50,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create split-upload-v1 --target "$GITHUB_SHA" --latest=false --title "Split XHTTP with MASQUE upload v1" --notes "Ubuntu 24.04 amd64. Iran uses the bundled MASQUE peers, 50 in-flight checks and up to 500 authenticated paths. Foreign XHTTP download stays direct. Includes Aether v2.4.0 from https://github.com/CluvexStudio/Aether/releases/tag/v2.4.0." split-upload-ubuntu24-amd64.tar.gz{,.sha256}
+          gh release create split-upload-v1 --target "$(git rev-parse HEAD)" --latest=false --title "Split XHTTP with MASQUE upload v1" --notes "Ubuntu 24.04 amd64. Iran uses the bundled MASQUE peers, 50 in-flight checks and up to 500 authenticated paths. Foreign XHTTP download stays direct. Includes Aether v2.4.0 from https://github.com/CluvexStudio/Aether/releases/tag/v2.4.0." split-upload-ubuntu24-amd64.tar.gz{,.sha256}
