@@ -50,4 +50,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view split-upload-v1 > /dev/null 2>&1; then
+            git fetch --depth=1 origin tag split-upload-v1
+            git diff --exit-code split-upload-v1 HEAD -- split-upload ':!split-upload/test.sh'
+            mkdir verified
+            gh release download split-upload-v1 --dir verified --pattern 'split-upload-ubuntu24-amd64.tar.gz*'
+            (cd verified && sha256sum -c split-upload-ubuntu24-amd64.tar.gz.sha256 && tar xzf split-upload-ubuntu24-amd64.tar.gz)
+            cmp verified/install.sh split-upload/install.sh
+            PATH="$RUNNER_TEMP:$PATH" bash split-upload/test.sh verified/split-upload
+            exit 0
+          fi
           gh release create split-upload-v1 --target "$(git rev-parse HEAD)" --latest=false --title "Split XHTTP with MASQUE upload v1" --notes "Ubuntu 24.04 amd64. Iran uses the bundled MASQUE peers, 50 in-flight checks and up to 500 authenticated paths. Foreign XHTTP download stays direct. Includes Aether v2.4.0 from https://github.com/CluvexStudio/Aether/releases/tag/v2.4.0." split-upload-ubuntu24-amd64.tar.gz{,.sha256}
