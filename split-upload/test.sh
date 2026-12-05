@@ -17,7 +17,18 @@ jq '.inbounds[0].listen="127.0.0.1" | .inbounds[0].streamSettings.tlsSettings.ce
 jq '.log.loglevel="debug" | .outbounds[0].settings.vnext[0].address="127.0.0.2" | .outbounds[0].streamSettings.xhttpSettings.extra.downloadSettings.address="127.0.0.1"' "$src/client.example.json" > client.json
 echo 127.0.0.1 > origins
 dd if=/dev/urandom of=payload bs=1M count=4 status=none
-python3 -m http.server 18080 --bind 127.0.0.1 >http.log 2>&1 & pids+=("$!")
+cat >echo.py <<'PY'
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
+class Transfer(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        data = self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(hashlib.sha256(data).hexdigest().encode())
+ThreadingHTTPServer(("127.0.0.1", 18080), Transfer).serve_forever()
+PY
+python3 echo.py >http.log 2>&1 & pids+=("$!")
 xray run -c origin.json >origin.log 2>&1 & pids+=("$!")
 export BOND_TOKEN=integration_test_12345678901234567890123456
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' -keyout gw.key -out gw.pem 2>/dev/null
@@ -34,3 +45,7 @@ for i in {1..15}; do
   sleep 0.4
 done
 cmp payload received || { cat client.log origin.log relay.log gw.log; exit 1; }
+expected=$(sha256sum payload | cut -d' ' -f1)
+actual=$(curl -fsS --noproxy '' --proxy socks5h://127.0.0.1:10808 --max-time 45 --data-binary @payload http://127.0.0.1:18080/check)
+[[ $actual == "$expected" ]]
+echo '4 MiB upload and download verified'
